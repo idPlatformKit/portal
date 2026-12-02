@@ -136,6 +136,20 @@ catalog:
           initialDelay: { seconds: 5 }
           frequency: { minutes: 5 }
           timeout: { minutes: 3 }
+      # One Component per app: the catalog-info.yaml of every repository of
+      # the org with the topic idplatformkit-app, which the New app template
+      # sets on the repositories it creates.
+      apps:
+        organization: ${IDPK_GITHUB_ORG}
+        catalogPath: '/catalog-info.yaml'
+        filters:
+          branch: main
+          topic:
+            include: [idplatformkit-app]
+        schedule:
+          initialDelay: { seconds: 5 }
+          frequency: { minutes: 5 }
+          timeout: { minutes: 3 }
   import:
     entityFilename: catalog-info.yaml
     pullRequestBranchName: backstage-integration
@@ -159,6 +173,10 @@ catalog:
         - allow: [Template]
     - type: file
       target: ../../templates/postgres-database/template.yaml
+      rules:
+        - allow: [Template]
+    - type: file
+      target: ../../templates/app/template.yaml
       rules:
         - allow: [Template]
 

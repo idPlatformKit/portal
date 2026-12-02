@@ -1,0 +1,6 @@
+# Where this app is deployed. The ci and promote workflows read it.
+#
+# tenant: the tenant the app belongs to, one of the installation's tenants
+# (tenants/<tenant>.yaml on the instances repository). The app runs in its
+# namespaces <tenant>-staging and <tenant>-prod.
+tenant: ${{ values.tenant }}
