@@ -44,9 +44,9 @@ allowedOwners:
 
 **First attempt: `$text`.** Backstage's built-in `$text` placeholder reads a file next to the entity, so the plan was to mount the values as files. It only works for URL locations: for the templates, loaded from local files, the catalog logged `Placeholder $text could not form a URL out of /app/templates/...` and failed to process both templates.
 
-### Sign-in asks for `public_repo`
+### Sign-in asks for `public_repo` and `workflow`
 
-The templates open pull requests with the signed-in user's token, which needs `public_repo`. The image requests it at sign-in (`additionalScopes` in `app-config.production.yaml`), so GitHub's consent screen lists it.
+The templates open pull requests and create repositories with the signed-in user's token, which needs `public_repo`, plus `workflow` to push a new app's CI (`.github/workflows/`). The image requests both at sign-in (`additionalScopes` in `app-config.production.yaml`), so GitHub's consent screen lists it.
 
 **Why not later, only when a template runs.** That's what the templates' `requestUserCredentials` is meant to do, and it worked with the first OAuth App. With the OAuth App created for a new org, the pull request failed with `Not Found` on `POST /repos/<org>/instances/git/blobs`. GitHub's response showed the token only had `x-oauth-scopes: read:user`. The portal's logs showed why: asking for the extra scope only called `/api/auth/github/refresh`, which answered `200` instead of opening GitHub's consent popup. In this version of the GitHub provider, a refresh only checks the requested scopes when the session has no refresh token. When GitHub issues expiring tokens with a refresh token, the refresh gets a new token with the sign-in scopes, and the session records the requested ones as granted. Requesting `public_repo` at sign-in avoids the problem whatever the OAuth App's token settings. Verified on the new org: signed out and back in, the consent screen listed public repositories, and the pull request opened.
 
@@ -261,6 +261,20 @@ The runs above predate environments (Orchestrator #63): back then a tenant had a
 2. New Postgres database opened [idpk-test/instances#5](https://github.com/idpk-test/instances/pull/5): `db-payments` in `staging`, as `databases/payments-staging/db-payments.yaml` with `catalog/postgres-payments-staging-db-payments.yaml`. The database became `Ready`, with its `db-payments-conn` Secret in `payments-staging`.
 
 The instances CI validated both pull requests. The `payments` Tenant itself stayed not `Ready` until its prod OpenBao mount was fixed by hand: provider-vault had created it, then tried to create it again (Orchestrator #16, unrelated to the templates).
+
+#### New app (`templates/app/`)
+
+Creates the repository of a new app, from [app-template-go](https://github.com/idPlatformKit/app-template-go): a Go REST API with a Postgres database, its `app.yaml` (the spec of an [`App`](https://github.com/idPlatformKit/Orchestrator/blob/main/docs/compositions/app.md)), and the CI that deploys it.
+
+1. **Pick the tenant and name the app.** The tenant is one of yours (`OwnedEntityPicker`). The name is the app's and its repository's.
+2. **Fetch the skeleton.** `fetch:plain` copies app-template-go's `main` as it is.
+3. **Fill in what's specific to the app.** `fetch:template` replaces three files: `app.yaml` with the app's `name`, `.idpk/config.yaml` with its `tenant`, and `catalog-info.yaml`, a `Component` owned by the tenant's team that `dependsOn` the tenant entity. Its Kubernetes tab selects `platform.idplatformkit.io/app=<name>`, and it links to the app's staging and prod URLs.
+4. **Create the repository** in the installation's org, public, with your own GitHub identity and the topic `idplatformkit-app`. Its first commit holds the name and the tenant together: the CI deploys on the first push, and would otherwise deploy under the skeleton's name, `app`.
+5. **Register it in the catalog**, so it shows right away. The `apps` catalog provider then finds every repository of the org with the topic, and keeps the app in the catalog across restarts (the catalog is rebuilt from its providers).
+
+From there, the app's own CI takes over: it builds the image and opens `Deploy <name> to <tenant>-staging` on the instances repository, authored by the installation's deployer GitHub App. The org needs that App once ([app-template-go's setup](https://github.com/idPlatformKit/app-template-go#setting-it-up)); the template doesn't set anything on the repository, so the user's token needs no more than `public_repo` and `workflow`.
+
+**Why the tenant is in a file.** It first was a repository variable, `IDPK_TENANT`, that `publish:github` can set (`repoVariables`). Creating a variable needs the `repo` scope with an OAuth token, which also grants every private repository the user can reach. Reading it from `.idpk/config.yaml` keeps the scopes to public repositories (app-template-go#2).
 
 ---
 

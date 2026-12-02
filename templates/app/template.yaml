@@ -1,0 +1,150 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-app
+  title: New app
+  description: >-
+    Create the repository of a new app in one of your tenants: a Go REST API
+    with a Postgres database, from app-template-go. Its CI builds the image
+    and opens the pull request that deploys it to the tenant's staging
+    environment, then promotes it to prod.
+  tags:
+    - app
+    - go
+    - gitops
+spec:
+  owner: user:default/antoyavin
+  type: service
+
+  parameters:
+    - title: App
+      required:
+        - tenant
+        - name
+      properties:
+        tenant:
+          title: Tenant
+          type: string
+          description: >-
+            One of the tenants owned by your teams. The app runs in its
+            namespaces <tenant>-staging and <tenant>-prod, and is owned by
+            the tenant's team.
+          ui:field: OwnedEntityPicker
+          ui:options:
+            catalogFilter:
+              - kind: Resource
+                spec.type: tenant
+        name:
+          title: Name
+          type: string
+          description: >-
+            The app's name and its repository's. Lowercase letters, digits and
+            dashes. It's published at https://<name>-<tenant>-<environment>.
+          pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+          maxLength: 30
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: What the app does, in one sentence.
+          maxLength: 200
+
+    - title: GitHub
+      required:
+        - repoUrl
+      properties:
+        repoUrl:
+          title: Instances repository
+          type: string
+          description: >-
+            The app's repository is created in this repository's organization,
+            with your own GitHub identity, and its CI deploys the app through
+            pull requests on it.
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - github.com
+            # The installation's org and instances repository, from the
+            # portal's config (idpk.github), see
+            # packages/backend/src/modules/idpkConfigPlaceholder.ts.
+            allowedOwners:
+              - $idpkConfig: github.org
+            allowedRepos:
+              - $idpkConfig: github.instancesRepo
+            # public_repo creates the repository, workflow pushes its CI
+            # (.github/workflows/). Both are requested at sign-in too
+            # (app-config.production.yaml): requesting them here alone
+            # silently fails when GitHub issues expiring tokens.
+            requestUserCredentials:
+              secretsKey: USER_OAUTH_TOKEN
+              additionalScopes:
+                github:
+                  - public_repo
+                  - workflow
+
+  steps:
+    # The tenant entity carries the tenant's name (metadata.title) and the
+    # owning team.
+    - id: tenant
+      name: Look up the tenant
+      action: catalog:fetch
+      input:
+        entityRef: ${{ parameters.tenant }}
+
+    # The skeleton, as it is. Only the files below are replaced.
+    - id: skeleton
+      name: Fetch app-template-go
+      action: fetch:plain
+      input:
+        url: https://github.com/idPlatformKit/app-template-go/tree/main
+
+    # The app's name in app.yaml, its tenant in .idpk/config.yaml, and its
+    # catalog entity, in the repository's first commit: its CI deploys it to
+    # staging right away, under the right name.
+    - id: app
+      name: Name the app and set its tenant
+      action: fetch:template
+      input:
+        url: ./content
+        replace: true
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          tenant: ${{ steps.tenant.output.entity.metadata.title }}
+          tenantRef: ${{ parameters.tenant }}
+          owner: ${{ steps.tenant.output.entity.spec.owner }}
+          org: ${{ parameters.repoUrl | parseRepoUrl | pick('owner') }}
+
+    - id: publish
+      name: Create the repository
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=${{ parameters.repoUrl | parseRepoUrl | pick('owner') }}&repo=${{ parameters.name }}
+        description: ${{ parameters.description or ('App ' + parameters.name + ' of the ' + steps.tenant.output.entity.metadata.title + ' tenant') }}
+        repoVisibility: public
+        defaultBranch: main
+        # Found by the portal's catalog (the apps provider in app-config).
+        topics:
+          - idplatformkit-app
+        protectDefaultBranch: false
+        gitCommitMessage: 'feat: create ${{ parameters.name }} from app-template-go'
+        token: ${{ secrets.USER_OAUTH_TOKEN }}
+
+    # Shows the app in the catalog right away; the apps provider keeps it
+    # there across restarts.
+    - id: register
+      name: Add it to the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl | replace('.git', '') }}
+      - title: Its first CI run
+        url: ${{ steps.publish.output.remoteUrl | replace('.git', '') }}/actions
+      - title: In the catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

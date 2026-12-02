@@ -1,0 +1,24 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  {%- if values.description %}
+  description: ${{ values.description }}
+  {%- endif %}
+  annotations:
+    github.com/project-slug: ${{ values.org }}/${{ values.name }}
+    # Every object the platform composes for this App, in staging and prod,
+    # carries this label. App names are repository names, unique in the
+    # installation's org.
+    backstage.io/kubernetes-label-selector: platform.idplatformkit.io/app=${{ values.name }}
+  links:
+    - url: https://${{ values.name }}-${{ values.tenant }}-staging.127.0.0.1.nip.io
+      title: Staging
+    - url: https://${{ values.name }}-${{ values.tenant }}-prod.127.0.0.1.nip.io
+      title: Prod
+spec:
+  type: service
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+  dependsOn:
+    - ${{ values.tenantRef }}
