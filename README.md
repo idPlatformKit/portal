@@ -276,6 +276,13 @@ From there, the app's own CI takes over: it builds the image and opens `Deploy <
 
 **Why the tenant is in a file.** It first was a repository variable, `IDPK_TENANT`, that `publish:github` can set (`repoVariables`). Creating a variable needs the `repo` scope with an OAuth token, which also grants every private repository the user can reach. Reading it from `.idpk/config.yaml` keeps the scopes to public repositories (app-template-go#2).
 
+Verified end to end on kind, on the test installation (org `idpk-test`), with a portal built from this template:
+
+1. Run from the browser with tenant `demo` and name `notes`, the template created [idpk-test/notes](https://github.com/idpk-test/notes): public, topic `idplatformkit-app`, `name: notes` in `app.yaml`, `tenant: demo` in `.idpk/config.yaml`.
+2. Its first CI run passed (test, image, deploy-staging) and opened [idpk-test/instances#10](https://github.com/idpk-test/instances/pull/10), `Deploy notes to demo-staging`, authored by the deployer App, adding `apps/demo-staging/notes.yaml` with the image by digest.
+3. The `apps` provider found the repository (`Read 3 GitHub repositories (1 matching the pattern)`), and the `notes` Component's Kubernetes tab lists the app's objects.
+4. 25 seconds after the merge, the `App` was `Ready` in `demo-staging`, and `https://notes-demo-staging.127.0.0.1.nip.io/items` stored and returned an item.
+
 ---
 
 ### Kubernetes: each tenant's resources
