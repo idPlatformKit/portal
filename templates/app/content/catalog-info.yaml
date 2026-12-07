@@ -12,9 +12,9 @@ metadata:
     # installation's org.
     backstage.io/kubernetes-label-selector: platform.idplatformkit.io/app=${{ values.name }}
   links:
-    - url: https://${{ values.name }}-${{ values.tenant }}-staging.127.0.0.1.nip.io
+    - url: https://${{ values.name }}-${{ values.tenant }}-staging.${{ values.domain }}
       title: Staging
-    - url: https://${{ values.name }}-${{ values.tenant }}-prod.127.0.0.1.nip.io
+    - url: https://${{ values.name }}-${{ values.tenant }}-prod.${{ values.domain }}
       title: Prod
 spec:
   type: service

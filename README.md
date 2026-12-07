@@ -374,6 +374,7 @@ The backend loads `@backstage/plugin-permission-backend-module-allow-all-policy`
 | `IDPK_GITHUB_ORG` | The installation's GitHub org |
 | `IDPK_INSTANCES_REPO` | The name of its instances repository |
 | `PORTAL_BASE_URL` | Public URL of the portal, in the image (`https://portal.127.0.0.1.nip.io` on kind) |
+| `IDPK_DOMAIN` | The installation's domain (default `127.0.0.1.nip.io`): the admin page's links to Argo CD, OpenBao and Dex, and the New app template's links to the app's staging and prod URLs |
 | `BACKEND_SECRET` | Shared secret for backend service-to-service auth (production) |
 
 ---

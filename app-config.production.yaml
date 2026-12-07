@@ -2,7 +2,8 @@
 # Orchestrator (platform/portal/). Loaded on top of app-config.yaml.
 # Everything installation-specific comes from environment variables, set by
 # the Orchestrator from the installer's configuration:
-#   PORTAL_BASE_URL            https://portal.127.0.0.1.nip.io on kind
+#   PORTAL_BASE_URL            https://portal.<domain> (https://portal.127.0.0.1.nip.io on kind)
+#   IDPK_DOMAIN                the installation's domain (127.0.0.1.nip.io by default)
 #   IDPK_GITHUB_ORG            the GitHub org whose users and teams sign in
 #   IDPK_INSTANCES_REPO        the name of that org's instances repository
 #   GITHUB_TOKEN               reads the org and opens nothing on its own

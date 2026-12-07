@@ -114,6 +114,9 @@ spec:
           tenantRef: ${{ parameters.tenant }}
           owner: ${{ steps.tenant.output.entity.spec.owner }}
           org: ${{ parameters.repoUrl | parseRepoUrl | pick('owner') }}
+          # The installation's domain, for the staging and prod links.
+          domain:
+            $idpkConfig: domain
 
     - id: publish
       name: Create the repository
